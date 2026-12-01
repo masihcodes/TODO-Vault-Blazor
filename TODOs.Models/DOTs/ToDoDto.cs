@@ -59,5 +59,8 @@ public record ToDoFilterDto
     [EnumDataType(typeof(Status))]
     public Status? Status { get; set; }
 
+    [EnumDataType(typeof(SortBy))]                      // [Range(typeof(SortBy), "Id", "DueAt", ErrorMessage = "Invalid SortBy")]
+    public SortBy SortBy { get; set; } = SortBy.Id;
+
     public DateTimeOffset? DueAt { get; set; }
 }

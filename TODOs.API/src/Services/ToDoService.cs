@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TODOs.API.DB;
 using TODOs.Models.DOTs;
 using TODOs.Models.Entities;
+using TODOs.Models.Enums;
 
 namespace TODOs.API.src.Services;
 
@@ -52,7 +53,30 @@ public class ToDoService(Db db) : IToDoService
         var totalPages = (int)Math.Ceiling(totalCount / (double)filter.PageSize);
         var offset = ((long)filter.Page - 1) * filter.PageSize;
 
-        var pagedQuery = resQuery.OrderBy(t => t.Id).Skip((int)offset).Take(filter.PageSize);
+        // if (filter.SortBy == SortBy.Task)
+        //     resQuery = resQuery.OrderBy(t => t.Task).ThenBy(t => t.Id);
+        // else if (filter.SortBy == SortBy.DueAt)
+        //     resQuery = resQuery.OrderBy(t => t.DueAt).ThenBy(t => t.Id);
+        // else if (filter.SortBy == SortBy.Status)
+        //     resQuery = resQuery.OrderBy(t => t.Status).ThenBy(t => t.Id);
+        // else if (filter.SortBy == SortBy.CreatedAt)
+        //     resQuery = resQuery.OrderBy(t => t.CreatedAt).ThenBy(t => t.Id);
+        // else if (filter.SortBy == SortBy.UpdatedAt)
+        //     resQuery = resQuery.OrderBy(t => t.UpdatedAt).ThenBy(t => t.Id);
+        // else
+        //     resQuery = resQuery.OrderBy(t => t.Id);
+
+        var orderedQuery = filter.SortBy switch
+        {
+            SortBy.Task => resQuery.OrderBy(t => t.Task).ThenBy(t => t.Id),
+            SortBy.Status => resQuery.OrderBy(t => t.Status).ThenBy(t => t.Id),
+            SortBy.CreatedAt => resQuery.OrderBy(t => t.CreatedAt).ThenBy(t => t.Id),
+            SortBy.UpdatedAt => resQuery.OrderBy(t => t.UpdatedAt).ThenBy(t => t.Id),
+            SortBy.DueAt => resQuery.OrderBy(t => t.DueAt).ThenBy(t => t.Id),
+            _ => resQuery.OrderBy(t => t.Id)
+        };
+
+        var pagedQuery = orderedQuery.Skip((int)offset).Take(filter.PageSize);
 
         List<ToDoResDto> pagedToDo = offset >= totalCount ? [] : await pagedQuery.Select(t => new ToDoResDto
         {
