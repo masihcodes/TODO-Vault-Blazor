@@ -1,0 +1,6 @@
+@TODOs.API_HostAddress = http://localhost:5005
+
+GET {{TODOs.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

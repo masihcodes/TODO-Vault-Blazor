@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TODOs.API/TODOs.API.csproj" />
+  <Project Path="TODOs.Models/TODOs.Models.csproj" />
+</Solution>
