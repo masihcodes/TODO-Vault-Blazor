@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 
 
@@ -19,22 +20,14 @@ builder.Services.AddJwt(builder.Configuration);
 builder.Services.ConfigureSwagger();
 
 builder.Services.AddValidation();
-// builder.Services.AddProblemDetails();
-builder.Services.AddProblemDetails(o =>
-{
-    o.CustomizeProblemDetails = context =>
-    {
-        if (context.ProblemDetails is HttpValidationProblemDetails validation)
-        {
-            validation.Extensions["message"] = string.Join(" ● ", validation.Errors.Values.SelectMany(messages => messages));
-            validation.Extensions["timestamp"] = DateTime.UtcNow;
-        }
-    };
-});
+builder.Services.AddCustomizeProblemDetails();
+
 builder.Services.AddExceptionHandler<ExceptionHandler>();
 // builder.Services.AddExceptionHandler<GeneralExceptionHandler>();
 
 builder.Services.AddScoped<IToDoService, ToDoService>();
+
+builder.Services.AddCustomCors(); // add cors
 
 
 
@@ -51,12 +44,14 @@ if (app.Environment.IsDevelopment())
 
 app.UseRouting();
 
+app.UseCors("BlazorClient"); // add cors
+
 app.UseMiddleware<ApiKey>();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapAuthEndpoints();
-app.MapToDoEndpoints();
+app.AuthRoutes();
+app.TODOsRoutes();
 
 app.Run();

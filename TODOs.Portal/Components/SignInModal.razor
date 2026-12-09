@@ -1,0 +1,176 @@
+﻿@inject IJSRuntime JS
+@inject HttpClient Http
+@inject NavigationManager Navi
+@inject Session session
+@inject ToastService Toast
+
+
+@code {
+    private static readonly JsonSerializerOptions ApiJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
+    private LoginDto _login = new LoginDto()
+    {
+        Email = "",
+        Password = ""
+    };
+    
+    private AuthResDto? _credentials;
+    private UserResDto? _user;
+    private string _apiKey = "";
+    private bool _showSecret;
+    private bool _isPending = false;
+    private string? _error;
+
+    private async Task OnValidSubmit()
+    {
+        if (_isPending) return;
+
+        if (string.IsNullOrEmpty(_login.Email) || string.IsNullOrEmpty(_login.Password))
+        {
+            Error("Please fill in all fields");
+            return;
+        }
+
+        _isPending = true;
+        _error = null;
+
+        try
+        {
+            using HttpRequestMessage req1 = new HttpRequestMessage(HttpMethod.Post, "api/v1/auth/login");
+            req1.Headers.Add(name: "ApiKey", _apiKey.Trim());
+            req1.Content = JsonContent.Create(_login);
+
+            using HttpResponseMessage res1 = await Http.SendAsync(req1);
+
+            if (!res1.IsSuccessStatusCode)
+            {
+                ErrorResponseDto? apiErr = await res1.Content.ReadFromJsonAsync<ErrorResponseDto>();
+                _error = apiErr?.Message ?? "An error occurred";
+                Error(_error);
+                return;
+            }
+
+            _credentials = await res1.Content.ReadFromJsonAsync<AuthResDto>();
+
+            if (_credentials is null || string.IsNullOrWhiteSpace(_credentials.AccessToken))
+            {
+                Error("Invalid Credentials");
+                return;
+            }
+
+
+            using HttpRequestMessage req2 = new HttpRequestMessage(HttpMethod.Get, "api/v1/auth/me");
+            req2.Headers.Add(name: "ApiKey", _apiKey.Trim());
+            req2.Headers.Add(name: "Authorization", $"Bearer {_credentials.AccessToken}");
+
+            using HttpResponseMessage res2 = await Http.SendAsync(req2);
+
+            if (!res2.IsSuccessStatusCode)
+            {
+                ErrorResponseDto? apiErr = await res2.Content.ReadFromJsonAsync<ErrorResponseDto>();
+                _error = apiErr?.Message ?? "An error occurred";
+                Error(_error);
+                return;
+            }
+
+            _user = await res2.Content.ReadFromJsonAsync<UserResDto>(ApiJsonOptions);
+
+            if (_user is null)
+            {
+                Error("Invalid Credentials");
+                return;
+            }
+
+            session.SetUserInfo(_credentials, _user, _apiKey);
+            await JS.InvokeVoidAsync("modal.close", "signInModal");
+            Navi.NavigateTo("/todo");
+
+        }
+        catch (Exception ex)
+        {
+            Error("An error occurred: " + ex.Message);
+        }
+        finally
+        {
+            _isPending = false;
+        }
+    }
+
+    private async Task Open()
+    {
+        await JS.InvokeVoidAsync("modal.close", "signInModal");
+        await JS.InvokeVoidAsync("modal.open", "signUpModal");
+    }
+
+    private void Error(string message) => Toast.Error(message, t => t.ToasterId = "signIn");
+}
+
+
+<dialog id="signInModal" class="modal px-4 backdrop-blur-sm">
+
+    <Toaster Id="signIn" RichColors="true" CloseButton="true" />
+
+    <div class="modal-box border-base-content/10 max-w-md rounded-2xl border p-6 shadow-2xl">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <h3 class="text-xl font-bold">Sign In</h3>
+                <p class="text-base-content/70 mt-1 text-sm">Enter your credentials or press ESC to close.</p>
+            </div>
+            <form method="dialog">
+                <button class="btn btn-sm btn-circle btn-ghost">
+                    <LucideIcon Name="x" />
+                </button>
+            </form>
+        </div>
+
+        <EditForm Model="_login" OnValidSubmit="OnValidSubmit" class="mt-6 space-y-4">
+            <DataAnnotationsValidator />
+
+            <fieldset class="fieldset">
+                <legend class="fieldset-legend">Email</legend>
+                <InputText type="email" class="input input-bordered w-full" @bind-Value="_login!.Email"
+                           placeholder="you@example.com" />
+                <ValidationMessage For="@(() => _login.Email)" class="text-error mt-1 text-xs" />
+            </fieldset>
+
+            <fieldset class="fieldset">
+                <legend class="fieldset-legend">Password</legend>
+                <InputText type="@(_showSecret ? "text" : "password")" class="input input-bordered w-full"
+                           @bind-Value="_login.Password" placeholder="••••••••" />
+                <ValidationMessage For="@(() => _login.Password)" class="text-error mt-1 text-xs" />
+            </fieldset>
+
+            <fieldset class="fieldset">
+                <legend class="fieldset-legend">API Key</legend>
+                <InputText type="@(_showSecret ? "text" : "password")" class="input input-bordered w-full"
+                           @bind-Value="_apiKey" placeholder="Optional API key" />
+            </fieldset>
+
+            <label class="label cursor-pointer justify-start gap-3 py-1 text-xs text-base-content/65">
+                <InputCheckbox @bind-Value="_showSecret" class="checkbox checkbox-sm checkbox-primary" />
+                Secret / API-Key Show
+            </label>
+
+            <div class="modal-action mt-4">
+                <button disabled="@_isPending" class="btn btn-primary w-full gap-2">
+                    <LucideIcon Name="@(_isPending ? "loader" : "log-in")"
+                                class="@(_isPending ? "animate-spin" : "")" />
+                    Sign In
+                </button>
+            </div>
+        </EditForm>
+
+        <p class="text-base-content/70 mt-6 text-center text-sm" @onclick="Open">
+            Don&apos;t have an account?
+            <span class="link link-primary font-medium no-underline hover:underline">
+                Sign up
+            </span>
+        </p>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+    </form>
+</dialog>

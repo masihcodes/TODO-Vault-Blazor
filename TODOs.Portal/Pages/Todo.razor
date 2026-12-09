@@ -1,0 +1,312 @@
+﻿@page "/todo"
+@implements IDisposable
+
+@inject IJSRuntime JS
+@inject HttpClient Http
+@inject NavigationManager Navi
+@inject Session session
+@inject ToastService Toast
+
+
+@code {
+    private void Changes() => _ = InvokeAsync(async () =>
+    {
+        if (session.IsAuthenticated && !string.IsNullOrWhiteSpace(session.ApiKey))
+        {
+            await LoadTODOs(); ;
+            StateHasChanged();
+        }
+    });
+    protected override void OnInitialized() => session.Change += Changes;
+    public void Dispose() => session.Change -= Changes;
+
+    private static readonly JsonSerializerOptions ApiJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
+    private ToDoFilterDto _filter = new ToDoFilterDto();
+    private PagedResDto<ToDoResDto>? _pagedTodos;
+
+    private bool _isPending = false;
+    private long? _fetchingDuration { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!session.IsAuthenticated || string.IsNullOrWhiteSpace(session.ApiKey))
+        {
+            session.Clear();
+            Navi.NavigateTo("/");
+            Toast.Error("You are not logged in.");
+            return;
+        }
+        await LoadTODOs();
+    }
+
+    private async Task LoadTODOs()
+    {
+        if (_isPending) return;
+
+        _isPending = true;
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/todos");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.UserCred?.AccessToken);
+            req.Headers.Add("ApiKey", session.ApiKey);
+            req.Content = JsonContent.Create(_filter);
+
+            var stopwatch = Stopwatch.StartNew();
+
+            HttpResponseMessage res = await Http.SendAsync(req);
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                session.Clear();
+                Navi.NavigateTo("/");
+                Toast.Error("You are not logged in.");
+                return;
+            }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                var apiError = await res.Content.ReadFromJsonAsync<ErrorResponseDto>(ApiJsonOptions);
+                Toast.Error(apiError?.Message ?? "An error occurred while fetching the TODOs.");
+                return;
+            }
+
+            _pagedTodos = await res.Content.ReadFromJsonAsync<PagedResDto<ToDoResDto>>(ApiJsonOptions);
+            stopwatch.Stop();
+            _fetchingDuration = stopwatch.ElapsedMilliseconds;
+            Toast.Success("TODOs loaded successfully.");
+        }
+        catch (Exception ex)
+        {
+            Toast.Error("Error while fetching TODOs: " + ex.Message ?? "An error occurred while fetching the TODOs.");
+        }
+        finally
+        {
+            _isPending = false;
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        _filter.Page = 1;
+        await LoadTODOs();
+    }
+
+    private async Task AddTodo()
+    {
+        await JS.InvokeVoidAsync("modal.open", "addModal");
+    }
+
+    private async Task EditTodo(ToDoResDto todo)
+    {
+        session.SetSelectedTodo(todo);
+        await JS.InvokeVoidAsync("modal.open", "editModal");
+    }
+
+    private async Task DeleteTodo(ToDoResDto todo)
+    {
+        session.SetSelectedTodo(todo);
+        await JS.InvokeVoidAsync("modal.open", "deleteModal");
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (_isPending) return;
+        if (_pagedTodos != null && _filter.Page < _pagedTodos.TotalPages)
+        {
+            _filter.Page++;
+            await LoadTODOs();
+        }
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (_isPending) return;
+        if (_filter.Page > 1)
+        {
+            _filter.Page--;
+            await LoadTODOs();
+        }
+    }
+
+    private int FirstEntry => _pagedTodos is null || _pagedTodos.Data.Count == 0 ?
+    0 : (_pagedTodos.Page - 1) * _pagedTodos.PageSize + 1;
+
+    private int LastEntry => _pagedTodos is null || _pagedTodos.Data.Count == 0 ?
+    0 : FirstEntry + _pagedTodos.Data.Count - 1;
+}
+
+
+<PageTitle>TODOs</PageTitle>
+
+<input type="checkbox" class="theme-controller hidden" value="@session.Theme" checked />
+
+<section class="mx-auto max-w-7xl space-y-8 px-4 py-10">
+
+    <header class="space-y-5">
+
+        <div class="flex flex-wrap items-center justify-between gap-4">
+
+            <div>
+                <h1 class="flex items-center gap-3 text-4xl font-black tracking-tight">
+                    <LucideIcon Name="list-checks" class="size-9 text-primary" />
+                    Active Tasks
+                </h1>
+
+                <p class="mt-1 text-base-content/50">
+                    Organize today, conquer tomorrow.
+                </p>
+            </div>
+
+            <button @onclick="AddTodo"
+                    class="btn btn-primary group shadow-lg shadow-primary/20 motion-safe:hover:-translate-y-1">
+                <LucideIcon Name="plus" class="transition-transform motion-safe:group-hover:rotate-90" />
+                Add New Task
+            </button>
+
+        </div>
+
+        <FilterSection _isPending="_isPending" _filter="_filter" HandleSubmit="HandleSubmit" />
+
+    </header>
+
+    <div class="card card-border overflow-x-auto bg-base-100 shadow-md">
+
+        <table class="table table-xs table-zebra">
+
+            <thead class="bg-base-300 text-base-content">
+                <tr>
+                    <th>Task Name</th>
+                    <th class="text-center">Date &amp; Time (Created)</th>
+                    <th class="text-center">Date &amp; Time (Updated)</th>
+                    <th class="text-center">Date &amp; Time (Due At)</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @if (_isPending)
+                {
+                    @for (var row = 0; row < 4; row++)
+                    {
+                        <tr>
+                            @for (var col = 0; col < 6; col++)
+                            {
+                                <td><span class="skeleton my-1.5 block h-4 w-16 max-w-full motion-reduce:animate-none"></span></td>
+                            }
+                        </tr>
+                    }
+                }
+                else if (_pagedTodos is null)
+                {
+                    <tr>
+                        <td colspan="4" class="py-16 text-center">
+                            <span class="loading loading-spinner loading-lg text-primary"></span>
+                        </td>
+                    </tr>
+                }
+                else if (_pagedTodos.Data.Count == 0)
+                {
+                    <tr>
+                        <td colspan="4" class="py-16">
+                            <div class="flex flex-col items-center gap-3 text-base-content/50">
+                                <LucideIcon Name="clipboard-list" class="size-12" />
+                                <span class="text-lg font-bold">No tasks yet</span>
+                                <span>Create your first task to get started.</span>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var todo in _pagedTodos.Data)
+                    {
+                        @* <ToDoRows @key="todo" Todo="todo" /> *@
+                        <tr class="hover:bg-base-200">
+                            <td>
+                                <div class="flex items-center gap-3">
+                                    <input type="checkbox" class="checkbox checkbox-primary" />
+                                    <span class="text-base-content/70">@todo.Task</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="text-center"><span class="text-base-content/70">@todo.CreatedAt.ToString("yyyy-MM-dd HH:mm")</span></div>
+                            </td>
+                            <td>
+                                <div class="text-center"><span class="text-base-content/70">@todo.UpdatedAt.ToString("yyyy-MM-dd HH:mm")</span></div>
+                            </td>
+                            <td>
+                                <div class="text-center"><span class="text-base-content/70">@todo.DueAt.ToString("yyyy-MM-dd HH:mm")</span></div>
+                            </td>
+                            <td>
+                                <div class="text-center">
+                                    <span
+                                        class="badge @(todo.Status == Status.Completed ? "badge-success" : todo.Status == Status.Cancelled ? "badge-error" : "badge-warning")">
+                                        @todo.Status
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <div class="flex items-center justify-center gap-3">
+                                    <button class="btn btn-sm btn-ghost btn-square" @onclick="() => EditTodo(todo)">
+                                        <LucideIcon Name="pencil"
+                                                    class="size-5 text-warning hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-safe:active:scale-95 motion-safe:hover:-rotate-12 motion-safe:group-hover:-rotate-12 motion-safe:group-active:scale-95 duration-200 ease-in-ou transition-transform" />
+                                    </button>
+                                    <button class="btn btn-sm btn-ghost btn-square" @onclick="() => DeleteTodo(todo)">
+                                        <LucideIcon Name="trash"
+                                                    class="size-5 text-error hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-safe:active:scale-95 motion-safe:hover:-rotate-12 motion-safe:group-hover:-rotate-12 motion-safe:group-active:scale-95 duration-200 ease-in-ou transition-transform" />
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+
+        </table>
+    </div>
+
+    <div class="card card-border bg-base-200 px-4 py-3 mt-4 mx-20 shadow-md">
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+
+            <div class="tooltip" data-tip="Request Duration">
+                <div class="badge badge-soft badge-primary gap-2 whitespace-nowrap">
+                    <LucideIcon Name="timer" Size="14" />
+
+                    @if (_isPending)
+                    {
+                        <span class="skeleton h-3 w-12"></span>
+                    }
+                    else
+                    {
+                        <span class="font-mono tabular-nums">
+                            @(_fetchingDuration.HasValue ? $"{_fetchingDuration} ms" : "—")
+                        </span>
+                    }
+                </div>
+            </div>
+
+            <div class="divider divider-horizontal mx-0 hidden sm:flex"></div>
+
+            <div class="min-w-0 flex-1">
+                <ResultsSection Loading="@_isPending" First="@FirstEntry" Last="@LastEntry" Previous="PreviousPageAsync"
+                                Next="NextPageAsync" Total="@(_pagedTodos?.TotalCount ?? 0)" Page="@(_pagedTodos?.Page ?? 0)"
+                                Pages="@(_pagedTodos?.TotalPages ?? 0)" />
+            </div>
+
+        </div>
+
+    </div>
+
+
+</section>
+
+@* <EditModal /> *@
+@* <DeleteModzal /> *@
+@* <AddModal /> *@

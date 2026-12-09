@@ -1,0 +1,94 @@
+﻿@page "/"
+
+@inject NavigationManager Navi
+@inject HttpClient Http
+@inject IJSRuntime JS
+@inject Session session
+@inject ToastService Toast
+
+@code {
+    private async Task OpenModal()
+    {
+        await JS.InvokeVoidAsync("modal.open", "signUpModal");
+    }
+}
+
+<PageTitle>Home</PageTitle>
+
+<section class="hero relative overflow-hidden py-20">
+
+    <div class="pointer-events-none absolute size-100 rounded-full bg-primary/20 blur-3xl motion-safe:animate-pulse">
+    </div>
+
+    <div class="hero-content max-w-3xl flex-col gap-8 text-center">
+
+        <div class="badge badge-primary badge-soft badge-lg gap-2 rounded-full">
+            <LucideIcon Name="zap" class="size-4 motion-safe:animate-pulse" />
+            Welcome to Your Workspace
+        </div>
+
+        <h1 class="text-4xl font-black tracking-tight md:text-6xl">
+            Manage Your Life &amp; Thoughts
+            <span class="block bg-linear-to-r from-primary to-secondary bg-clip-text text-transparent">
+                in a Safe Space
+            </span>
+        </h1>
+
+        <p class="max-w-xl text-lg leading-relaxed text-base-content/60">
+            A secure, lightning-fast digital vault designed to capture the
+            essence of your days and master your daily productivity.
+        </p>
+
+        <button
+            class="btn btn-primary btn-lg group rounded-full shadow-lg shadow-primary/25 transition-all duration-300 motion-safe:hover:-translate-y-1 hover:shadow-primary/40" @onclick="OpenModal">
+            <LucideIcon Name="user-plus" />
+            Create Free Account
+            <LucideIcon Name="arrow-right" class="transition-transform motion-safe:group-hover:translate-x-1" />
+        </button>
+
+        <div class="flex flex-wrap justify-center gap-5 text-sm text-base-content/50">
+            <span class="flex items-center gap-1">
+                <LucideIcon Name="shield-check" class="text-success" /> Secure
+            </span>
+            <span class="flex items-center gap-1">
+                <LucideIcon Name="zap" class="text-warning" /> Lightning Fast
+            </span>
+            <span class="flex items-center gap-1">
+                <LucideIcon Name="lock" class="text-info" /> Private
+            </span>
+        </div>
+
+        
+        <div class="divider text-xs text-base-content/40">
+            <LucideIcon Name="palette" class="size-4" />
+            Personalize Your Workspace
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-2">
+            @foreach (string theme in new[] { "abyss", "retro", "cyberpunk", "valentine", "caramellatte" })
+            {
+                <label class="btn btn-ghost h-auto flex-col gap-2 rounded-xl p-3 w-30
+                            has-checked:border-primary has-checked:bg-primary/10
+                            has-focus-visible:outline-2
+                            transition-all motion-safe:hover:-translate-y-1">
+
+                    <input type="radio" name="theme-buttons"
+                        class="theme-controller sr-only"
+                        value="@theme" checked="@(theme == session.Theme)" 
+                        @onchange="(e) => {session.SetTheme(theme);}"/>
+
+                    <div data-theme="@theme" class="flex gap-1 bg-base-100/1">
+                        <span class="size-3 rounded-full bg-primary"></span>
+                        <span class="size-3 rounded-full bg-secondary"></span>
+                        <span class="size-3 rounded-full bg-accent"></span>
+                    </div>
+
+                    <span class="text-xs capitalize">@theme</span>
+
+                </label>
+            }
+        </div>
+
+    </div>
+
+</section>

@@ -1,0 +1,100 @@
+﻿@inject IJSRuntime JS
+@inject HttpClient Http
+@inject NavigationManager Navi
+@inject Session session
+@inject ToastService Toast
+
+@code {
+    private static readonly JsonSerializerOptions ApiJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
+    private bool _isPending = false;
+
+    private async Task Close()
+    {
+        await JS.InvokeVoidAsync("modal.close", "deleteModal");
+    }
+
+    private async Task Delete()
+    {
+        _isPending = true;
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/todos/delete/{session.SelectedTodo?.Id}");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.UserCred?.AccessToken);
+            req.Headers.Add("ApiKey", session.ApiKey);
+
+            using var res = await Http.SendAsync(req);
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                session.Clear();
+                Navi.NavigateTo("/");
+                Toast.Error("You are not logged in.");
+                return;
+            }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                var apiError = await res.Content.ReadFromJsonAsync<ErrorResponseDto>();
+                Toast.Error(apiError?.Message ?? "An error occurred while deleting the TODO.");
+                return;
+            }
+
+            var deletedTodo = await res.Content.ReadFromJsonAsync<ToDoResDto>(ApiJsonOptions);
+            await JS.InvokeVoidAsync("modal.close", "addModal");
+            session.ClearSelectedTodo();
+            Toast.Success($"TODO '{deletedTodo?.Task}' deleted successfully.");
+        }
+        catch (Exception ex)
+        {
+            Toast.Error($"Error while deleting the TODO: {ex.Message}");
+        }
+        finally
+        {
+            _isPending = false;
+        }
+    }
+}
+
+<dialog id="deleteModal" class="modal px-4 backdrop-blur-sm">
+    <div class='fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm px-4'>
+        <div
+            class='relative w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 shadow-[0_0_40px] shadow-rose-900 transition-all'>
+
+            <div class="p-8 flex flex-col items-center text-center">
+
+                <div class="text-7xl mb-4 animate-bounce">🗑️</div>
+
+                <h2 class="text-4xl font-extrabold text-white mb-2">ABANDON SHIP! 🚨</h2>
+
+                <p class="text-rose-400 mb-6 font-semibold">
+                    -50 Productivity XP (Procrastination: +9000)
+                </p>
+
+                <p class="text-md font-medium text-slate-300 leading-relaxed max-w-sm">
+                    Giving up already? 😂 <br />
+                    We get it, some tasks are just too scary. We'll send this one straight to the digital void. <br />
+                    Nobody has to know... 🤫
+                </p>
+
+                <div class="flex w-full gap-4 mt-8 justify-center" @onclick="Close">
+                    <button class="flex-1 rounded-lg border border-slate-600 bg-slate-800 px-6 py-3 font-bold text-slate-300
+                        transition-all hover:bg-slate-700 hover:text-white">
+                        <LucideIcon Name="@(_isPending ? "loader" : "check")"
+                                    class="@(_isPending ? "animate-spin" : "")" /> Nah, I'm brave!
+                    </button>
+                    <button @onclick="Delete"
+                            class="flex-1 rounded-lg bg-rose-600 px-6 py-3 font-bold text-white shadow-lg shadow-rose-500/40 transition-all hover:bg-rose-500 hover:-translate-y-1">
+                        <LucideIcon Name="@(_isPending ? "loader" : "check")"
+                                    class="@(_isPending ? "animate-spin" : "")" /> Nuke it! 💥
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</dialog>
+

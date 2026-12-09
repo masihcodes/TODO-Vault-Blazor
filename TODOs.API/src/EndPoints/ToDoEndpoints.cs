@@ -8,26 +8,26 @@ namespace TODOs.API.src.EndPoints;
 
 public static class ToDoEndpoints
 {
-    public static void MapToDoEndpoints(this IEndpointRouteBuilder endpoints)
+    public static void TODOsRoutes(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/todos").RequireAuthorization().WithTags("ToDos");
 
 
         // GET: /api/v1/todos/id:Guid
-        group.MapGet("/{id:guid}", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromRoute] Guid id, CancellationToken cancellationToken) =>
+        group.MapGet("/{id:guid}", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromRoute] Guid id, CancellationToken ct) =>
         {
             var userId = user.GetExtractedId();
 
             if (id == Guid.Empty)
                 return Results.BadRequest(new ErrorResponseDto { Message = "Invalid Id" });
 
-            var todo = await service.GetToDoAsync(userId, id, cancellationToken);
+            var todo = await service.GetToDoAsync(userId, id, ct);
             return todo != null ? Results.Ok(todo) : Results.NotFound(new ErrorResponseDto { Message = "Todo not found" });
         });
 
 
         // GET ALL: /api/v1/todos
-        group.MapPost("/", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromBody] ToDoFilterDto? filter, CancellationToken cancellationToken) =>
+        group.MapPost("/", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromBody] ToDoFilterDto? filter, CancellationToken ct) =>
         {
             var userId = user.GetExtractedId();
 
@@ -36,7 +36,7 @@ public static class ToDoEndpoints
             if (filter.Page < 1 || filter.PageSize < 1 || filter.PageSize > 200)
                 return Results.BadRequest(new ErrorResponseDto { Message = "Invalid page or page size", });
 
-            var todos = await service.GetToDosAsync(userId, filter, cancellationToken);
+            var todos = await service.GetToDosAsync(userId, filter, ct);
             return todos != null ? Results.Ok(todos) : Results.NotFound(new ErrorResponseDto { Message = "Todos not found" });
         });
 
@@ -51,7 +51,7 @@ public static class ToDoEndpoints
 
 
         // UPDATE: /api/v1/todos/update
-        group.MapPut("/Update", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromBody] UpdateToDoDto todo, CancellationToken ct) =>
+        group.MapPut("/update", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromBody] UpdateToDoDto todo, CancellationToken ct) =>
         {
             var userId = user.GetExtractedId();
             var updatedTodo = await service.UpdateToDoAsync(userId, todo, ct);
@@ -60,7 +60,7 @@ public static class ToDoEndpoints
 
 
         // DELETE: /api/v1/todos/delete/id:Guid
-        group.MapDelete("/Delete/{id:guid}", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromRoute] Guid id, CancellationToken ct) =>
+        group.MapDelete("/delete/{id:guid}", async ([FromServices] IToDoService service, ClaimsPrincipal user, [FromRoute] Guid id, CancellationToken ct) =>
         {
             var userId = user.GetExtractedId();
             var deletedTodo = await service.DeleteToDoAsync(userId, id, ct);

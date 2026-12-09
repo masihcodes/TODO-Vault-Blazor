@@ -1,0 +1,78 @@
+﻿@code {
+    [Parameter]
+    public bool _isPending { get; set; }
+    
+    [Parameter]
+    public ToDoFilterDto _filter { get; set; } = new();
+
+    [Parameter]
+    public EventCallback HandleSubmit { get; set; }
+}
+
+<EditForm Model="_filter" OnValidSubmit="HandleSubmit" class="card card-border bg-base-200 shadow-md">
+
+    <DataAnnotationsValidator />
+
+    <fieldset disabled="@_isPending" class="grid items-end-safe gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+
+        <fieldset class="fieldset min-w-0 xl:col-span-2">
+            <legend class="fieldset-legend">Search</legend>
+            <label class="input w-full">
+                <LucideIcon Name="search" class="size-4 opacity-50" />
+                <InputText @bind-Value="_filter.Search" placeholder="Search tasks..." />
+            </label>
+        </fieldset>
+
+        <fieldset class="fieldset min-w-0">
+            <legend class="fieldset-legend">Status</legend>
+            <InputSelect @bind-Value="_filter.Status" class="select w-full">
+                <option value="">All Statuses</option>
+                @foreach (var status in Enum.GetValues<Status>())
+                {
+                    <option value="@status">@status</option>
+                }
+            </InputSelect>
+        </fieldset>
+
+        <fieldset class="fieldset min-w-0">
+            <legend class="fieldset-legend">Sort By</legend>
+            <InputSelect @bind-Value="_filter.SortBy" class="select w-full">
+                @foreach (var sort in Enum.GetValues<SortBy>())
+                {
+                    <option value="@sort">@sort</option>
+                }
+            </InputSelect>
+        </fieldset>
+
+        <fieldset class="fieldset min-w-0 xl:col-span-2">
+            <legend class="fieldset-legend">Due Date</legend>
+            <InputDate @bind-Value="_filter.DueAt" class="input w-full" />
+        </fieldset>
+
+        <fieldset class="fieldset min-w-0">
+            <legend class="fieldset-legend">Page Size</legend>
+            <InputSelect @bind-Value="_filter.PageSize" class="select w-full">
+                @foreach (var size in new[] { 5, 10, 25, 50, 100, 200 })
+                {
+                    <option value="@size">@size</option>
+                }
+            </InputSelect>
+        </fieldset>
+
+        <fieldset class="fieldset">
+            <button type="submit" class="btn btn-primary w-full group">
+                @if (_isPending)
+                {
+                    <span class="loading loading-spinner loading-sm"></span>
+                }
+                else
+                {
+                    <LucideIcon Name="list-filter" class="size-4 transition-transform motion-safe:group-hover:scale-110" />
+                }
+                Apply
+            </button>
+        </fieldset>
+
+    </fieldset>
+
+</EditForm>

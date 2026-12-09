@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TODOs.Models.Enums;
 
 namespace TODOs.Models.DOTs;
 
@@ -53,4 +54,13 @@ public record class AuthResDto
     public required string AccessToken { get; set; } = string.Empty;
     public required int ExpiresIn { get; set; }
     public required DateTime ExpiresAt { get; set; }
+}
+
+public record UserResDto
+{
+    public required Guid Id { get; set; }
+    public required string Name { get; set; }
+    public required string Email { get; set; }
+    public required Role UserRole { get; set; }
+    public int? UserTODOsCount { get; set; }
 }

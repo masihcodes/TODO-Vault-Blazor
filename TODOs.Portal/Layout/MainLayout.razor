@@ -1,0 +1,99 @@
+﻿@inherits LayoutComponentBase
+
+@inject Session session
+@inject NavigationManager Navi
+@inject IJSRuntime JS
+
+
+@code {
+    private async Task OpenModalAsync()
+    {
+        @* await JS.InvokeVoidAsync("eval", "document.getElementById('my_modal_1')?.showModal()"); *@
+        await JS.InvokeVoidAsync("modal.open", "signInModal");
+    }
+
+    private async void SignOut()
+    {
+        session.Clear();
+        Navi.NavigateTo("/");
+    }
+}
+
+
+<div class="flex min-h-screen flex-col bg-base-100">
+
+    <nav class="navbar sticky top-0 z-20 border-b border-base-content/10 bg-base-200/80 px-4 backdrop-blur-md">
+
+        <div class="navbar-start">
+            <h1 class="flex items-center gap-2 text-2xl font-bold text-primary">
+                <LucideIcon Name="layers" />
+                <span>TODO<span class="text-base-content">Vault</span></span>
+            </h1>
+        </div>
+
+        <div class="navbar-center gap-4">
+            <NavLink href="/" Match="NavLinkMatch.All" class="btn btn-ghost"
+                     ActiveClass="text-primary font-extrabold bg-accent/30">
+                <LucideIcon Name="house" /> Home
+            </NavLink>
+
+            <NavLink href="/todo" class="btn btn-ghost" ActiveClass="text-primary font-extrabold bg-accent/30">
+                <LucideIcon Name="list-todo" /> To-Do List
+            </NavLink>
+        </div>
+
+        <div class="navbar-end gap-3">
+            @if (session.User is UserResDto user)
+            {
+                <div class="badge badge-lg badge-outline py-4 rounded-full">
+                    <LucideIcon Name="@(user.UserRole == Role.Admin ? "user-star" : "user")" class="text-primary" />
+
+                    <strong>@user.Name.ToUpper()</strong>
+                    <span>(@user.UserRole)</span>
+
+                    <span
+                    class="status animate-pulse @(user.UserRole == Role.Admin ? "status-info" : "status-success")"></span>
+                </div>
+
+                <button class="btn btn-ghost hover:text-error" @onclick="SignOut">
+                    <LucideIcon Name="log-out" /> Sign Out
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-ghost" @onclick="OpenModalAsync">
+                    <LucideIcon Name="log-in" /> Sign In
+                </button>
+            }
+        </div>
+
+    </nav>
+
+    <main class="flex-1">
+        @Body
+    </main>
+
+    <footer
+        class="footer md:footer-horizontal sticky bottom-0 z-10 items-center gap-2 border-t border-base-content/10 bg-base-200/80 p-4 backdrop-blur-md text-base-content/60 px-20">
+
+        <aside class="justify-self-center md:justify-self-start">
+            <p>© 2026 TODO<span class="text-primary">Vault</span></p>
+        </aside>
+
+        <aside class="justify-self-center md:justify-self-end">
+            <p class="flex items-center gap-1">
+                Built with
+                <LucideIcon Name="heart" class="size-6 fill-current text-error px-0.5" />
+                using ASP.NET &amp; Blazor &amp; Tailwind &amp; DaisyUI
+            </p>
+        </aside>
+
+    </footer>
+
+    <SignInModal />
+    <SignUpModal />
+    <EditModal />
+    <AddModal />
+    <DeleteModel />
+
+</div>

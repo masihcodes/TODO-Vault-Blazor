@@ -1,0 +1,150 @@
+﻿@inject IJSRuntime JS
+@inject HttpClient Http
+@inject NavigationManager Navi
+@inject Session session
+@inject ToastService Toast
+
+@code {
+    private static readonly JsonSerializerOptions ApiJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
+    private CreateToDoDto _newTask = new() { Task = string.Empty };
+
+    private bool _isPending = false;
+
+    private async Task AddTodo()
+    {
+        if (_isPending) return;
+
+        _isPending = true;
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "api/v1/todos/create");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.UserCred?.AccessToken);
+            req.Headers.Add("ApiKey", session.ApiKey);
+            req.Content = JsonContent.Create(_newTask, options: ApiJsonOptions);
+
+            using var res = await Http.SendAsync(req);
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                session.Clear();
+                Navi.NavigateTo("/");
+                Toast.Error("You are not logged in.");
+                return;
+            }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                var apiError = await res.Content.ReadFromJsonAsync<ErrorResponseDto>();
+                Toast.Error(apiError?.Message ?? "An error occurred while updating the TODO.");
+                return;
+            }
+
+            var newTodo = await res.Content.ReadFromJsonAsync<ToDoResDto>(ApiJsonOptions);
+            await JS.InvokeVoidAsync("modal.close", "addModal");
+            _newTask = new() { Task = string.Empty };
+            session.ClearSelectedTodo();
+            Toast.Success($"TODO '{newTodo?.Task}' added successfully.");
+        }
+        catch (Exception ex)
+        {
+            Toast.Error($"Error while adding the TODO: {ex.Message}");
+        }
+        finally
+        {
+            _isPending = false;
+        }
+    }
+
+}
+
+<dialog id="addModal" class="modal px-4 backdrop-blur-sm">
+
+    <div class="modal-box max-w-md rounded-2xl border border-base-content/10 p-6 shadow-2xl">
+
+        <div class="flex items-center gap-3">
+
+            <div class="rounded-xl bg-primary/10 p-3 text-primary">
+                <LucideIcon Name="file-plus-corner" class="size-6" />
+            </div>
+
+            <div class="flex-1">
+                <h3 class="text-xl font-bold">Add Task</h3>
+                <p class="text-sm text-base-content/60">
+                    Add your task details.
+                </p>
+            </div>
+
+            <form method="dialog">
+                <button disabled="@_isPending" class="btn btn-sm btn-circle btn-ghost" aria-label="Close">
+                    <LucideIcon Name="x" />
+                </button>
+            </form>
+
+        </div>
+
+        <div class="divider"></div>
+
+
+
+        <EditForm Model="@_newTask" OnValidSubmit="AddTodo">
+
+            <DataAnnotationsValidator />
+
+            <fieldset disabled="@_isPending" class="space-y-3">
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">Task Name</legend>
+
+                    <label class="input w-full">
+                        <LucideIcon Name="list-todo" class="size-4 opacity-50" />
+                        <InputText @bind-Value="_newTask.Task" placeholder="Enter task name..." />
+                    </label>
+
+                    <ValidationMessage For="@(() => _newTask.Task)" class="text-error text-xs" />
+                </fieldset>
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">Due Date &amp; Time</legend>
+
+                    <InputDate @bind-Value="_newTask.DueAt" Type="InputDateType.DateTimeLocal" class="input w-full" />
+
+                    <ValidationMessage For="@(() => _newTask.DueAt)" class="text-error text-xs" />
+                </fieldset>
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">Status</legend>
+
+                    <InputSelect @bind-Value="_newTask.Status" class="select w-full">
+                        @foreach (var status in Enum.GetValues<Status>())
+                        {
+                            <option value="@status">@status</option>
+                        }
+                    </InputSelect>
+                </fieldset>
+
+                <div class="divider"></div>
+
+                <div class="modal-action mt-0">
+
+                    <button type="submit" class="btn btn-primary">
+                        <LucideIcon Name="@(_isPending ? "loader" : "check")"
+                                    class="@(_isPending ? "animate-spin" : "")" />
+
+                        @(_isPending ? "Adding..." : "Add Task")
+                    </button>
+
+                </div>
+
+            </fieldset>
+
+        </EditForm>
+
+
+    </div>
+
+</dialog>

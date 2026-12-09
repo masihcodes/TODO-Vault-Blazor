@@ -16,9 +16,9 @@ public interface IAuthService
 {
     Task<AuthResDto?> LoginAsync(LoginDto loginData, CancellationToken ct);
     Task<AuthResDto?> RegisterAsync(RegisterDto registerData, CancellationToken ct);
-    Task<object?> UpdateUserAsync(Guid userId, UpdateUserDto updateData, CancellationToken ct);
-    Task<object?> DeleteUserAsync(Guid userId, CancellationToken ct);
-    Task<object?> MeAsync(Guid userId, CancellationToken ct);
+    Task<UserResDto?> UpdateUserAsync(Guid userId, UpdateUserDto updateData, CancellationToken ct);
+    Task<UserResDto?> DeleteUserAsync(Guid userId, CancellationToken ct);
+    Task<UserResDto?> MeAsync(Guid userId, CancellationToken ct);
 }
 
 
@@ -67,7 +67,7 @@ public class AuthService(Db db, IConfiguration config) : IAuthService
             return null;
     }
 
-    public async Task<object?> UpdateUserAsync(Guid userId, UpdateUserDto updateData, CancellationToken ct)
+    public async Task<UserResDto?> UpdateUserAsync(Guid userId, UpdateUserDto updateData, CancellationToken ct)
     {
         var user = await db.Users.AsTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user == null) return null;
@@ -89,16 +89,16 @@ public class AuthService(Db db, IConfiguration config) : IAuthService
         db.Users.Update(user);
         await db.SaveChangesAsync(ct);
 
-        return new
+        return new UserResDto
         {
-            user.Id,
-            user.Name,
-            user.Email,
-            user.Role
+            Id = user.Id,
+            Name = user.Name,
+            Email = user.Email,
+            UserRole = user.Role
         };
     }
 
-    public async Task<object?> DeleteUserAsync(Guid userId, CancellationToken ct)
+    public async Task<UserResDto?> DeleteUserAsync(Guid userId, CancellationToken ct)
     {
         var user = await db.Users.AsTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user == null) return null;
@@ -106,27 +106,27 @@ public class AuthService(Db db, IConfiguration config) : IAuthService
         db.Users.Remove(user);
         await db.SaveChangesAsync(ct);
 
-        return new
+        return new UserResDto
         {
-            user.Id,
-            user.Name,
-            user.Email,
-            user.Role
+            Id = user.Id,
+            Name = user.Name,
+            Email = user.Email,
+            UserRole = user.Role
         };
     }
 
-    public async Task<object?> MeAsync(Guid userId, CancellationToken ct)
+    public async Task<UserResDto?> MeAsync(Guid userId, CancellationToken ct)
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user == null) return null;
 
-        return new
+        return new UserResDto
         {
-            user.Id,
-            user.Name,
-            user.Email,
-            user.Role,
-            userTODOsCount = await db.Todos.CountAsync(t => t.UserId == userId, ct)
+            Id = user.Id,
+            Name = user.Name,
+            Email = user.Email,
+            UserRole = user.Role,
+            UserTODOsCount = await db.Todos.CountAsync(t => t.UserId == userId, ct)
         };
     }
 
@@ -149,9 +149,9 @@ public class AuthService(Db db, IConfiguration config) : IAuthService
         var token = new JwtSecurityToken(
             issuer: config["JWT:Issuer"],
             audience: config["JWT:Audience"],
+            signingCredentials: creds,
             claims: Claims,
-            expires: expires,
-            signingCredentials: creds
+            expires: expires
         );
 
         return new AuthResDto

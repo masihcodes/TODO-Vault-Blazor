@@ -8,7 +8,7 @@ namespace TODOs.API.src.EndPoints;
 
 public static class AuthEndpoints
 {
-    public static void MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
+    public static void AuthRoutes(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/api/v1/auth").WithTags("Auth");
 
@@ -16,8 +16,7 @@ public static class AuthEndpoints
         group.MapPost("/login", async ([FromServices] IAuthService services, [FromBody] LoginDto loginData, CancellationToken ct) =>
         {
             var res = await services.LoginAsync(loginData, ct);
-
-            return res != null ? Results.Ok(res) : Results.Json(new ErrorResponseDto { Message = "Invalid username or password" }, statusCode: StatusCodes.Status401Unauthorized);
+            return res != null ? Results.Ok(res) : Results.Json(new ErrorResponseDto { Message = "Invalid username or password" }, statusCode: 401);
         });
 
 

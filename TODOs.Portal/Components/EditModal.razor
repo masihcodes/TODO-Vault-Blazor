@@ -1,0 +1,166 @@
+﻿@implements IDisposable
+
+@inject IJSRuntime JS
+@inject HttpClient Http
+@inject NavigationManager Navi
+@inject Session session
+@inject ToastService Toast
+
+@code {
+    private void Changes() => _ = InvokeAsync(StateHasChanged);
+    protected override void OnInitialized() => session.Change += Changes;
+    public void Dispose() => session.Change -= Changes;
+
+    private static readonly JsonSerializerOptions ApiJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
+
+    private bool _isPending = false;
+
+    private async Task EditTodo()
+    {
+        if (_isPending) return;
+
+        _isPending = true;
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Put, "api/v1/todos/update");
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.UserCred?.AccessToken);
+            req.Headers.Add("ApiKey", session.ApiKey);
+            req.Content = JsonContent.Create(new UpdateToDoDto
+            {
+                Id = session.SelectedTodo!.Id,
+                Task = session.SelectedTodo.Task,
+                DueAt = session.SelectedTodo.DueAt,
+                Status = session.SelectedTodo.Status
+            }, options: ApiJsonOptions);
+
+            using var res = await Http.SendAsync(req);
+
+            if (res.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                session.Clear();
+                Navi.NavigateTo("/");
+                Toast.Error("You are not logged in.");
+                return;
+            }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                var apiError = await res.Content.ReadFromJsonAsync<ErrorResponseDto>();
+                Toast.Error(apiError?.Message ?? "An error occurred while updating the TODO.");
+                return;
+            }
+
+            var updatedTodo = await res.Content.ReadFromJsonAsync<ToDoResDto>(ApiJsonOptions);
+            await JS.InvokeVoidAsync("modal.close", "editModal");
+            session.ClearSelectedTodo();
+            Toast.Success($"TODO '{updatedTodo?.Task}' updated successfully.");
+        }
+        catch (Exception ex)
+        {
+            Toast.Error($"Error while updating the TODO: {ex.Message}");
+        }
+        finally
+        {
+            _isPending = false;
+        }
+    }
+
+}
+
+<dialog id="editModal" class="modal px-4 backdrop-blur-sm">
+
+    <div class="modal-box max-w-md rounded-2xl border border-base-content/10 p-6 shadow-2xl">
+
+        <div class="flex items-center gap-3">
+
+            <div class="rounded-xl bg-primary/10 p-3 text-primary">
+                <LucideIcon Name="pencil" class="size-6" />
+            </div>
+
+            <div class="flex-1">
+                <h3 class="text-xl font-bold">Edit Task</h3>
+                <p class="text-sm text-base-content/60">
+                    Update your task details.
+                </p>
+            </div>
+
+            <form method="dialog">
+                <button disabled="@_isPending" class="btn btn-sm btn-circle btn-ghost" aria-label="Close">
+                    <LucideIcon Name="x" />
+                </button>
+            </form>
+
+        </div>
+
+        <div class="divider"></div>
+
+
+
+        <EditForm Model="session.SelectedTodo" OnValidSubmit="EditTodo">
+
+            <DataAnnotationsValidator />
+
+            <fieldset disabled="@_isPending" class="space-y-3">
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">Task Name</legend>
+
+                    <label class="input w-full">
+                        <LucideIcon Name="list-todo" class="size-4 opacity-50" />
+                        <InputText @bind-Value="session.SelectedTodo!.Task" placeholder="Enter task name..." />
+                    </label>
+
+                    <ValidationMessage For="@(() => session.SelectedTodo.Task)" class="text-error text-xs" />
+                </fieldset>
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">Due Date &amp; Time</legend>
+
+                    <InputDate @bind-Value="session.SelectedTodo.DueAt" Type="InputDateType.DateTimeLocal"
+                               class="input w-full" />
+
+                    <ValidationMessage For="@(() => session.SelectedTodo.DueAt)" class="text-error text-xs" />
+                </fieldset>
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">Status</legend>
+
+                    <InputSelect @bind-Value="session.SelectedTodo.Status" class="select w-full">
+                        @foreach (var status in Enum.GetValues<Status>())
+                        {
+                            <option value="@status">@status</option>
+                        }
+                    </InputSelect>
+                </fieldset>
+
+                <div class="divider"></div>
+
+                <div class="modal-action mt-0">
+
+                    @* <button type="submit" class="btn btn-ghost" formmethod="dialog" @onclick:preventDefault="true"
+                                @onclick="Close">
+                            Cancel
+                        </button> *@
+
+                    <button type="submit" class="btn btn-primary">
+                        <LucideIcon Name="@(_isPending ? "loader" : "check")"
+                                    class="@(_isPending ? "animate-spin" : "")" />
+
+                        @(_isPending ? "Saving..." : "Save Changes")
+                    </button>
+
+                </div>
+
+            </fieldset>
+
+        </EditForm>
+
+
+    </div>
+
+</dialog>

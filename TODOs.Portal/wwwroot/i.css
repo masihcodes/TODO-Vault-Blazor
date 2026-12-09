@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+@plugin "daisyui" {
+  themes: abyss --default, retro, cyberpunk, valentine, caramellatte;
+}
+
+
+
+@font-face {
+  font-family: 'JetBrains Mono', 'Vazirmatn';
+  src: url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap');
+  src: url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap');
+}
+
+@theme {
+  --font-sans: 'JetBrains Mono', 'Vazirmatn';
+}
