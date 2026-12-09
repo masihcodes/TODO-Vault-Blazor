@@ -27,17 +27,17 @@ builder.Services.AddExceptionHandler<ExceptionHandler>();
 
 builder.Services.AddScoped<IToDoService, ToDoService>();
 
-builder.Services.AddCustomCors(); // add cors
+builder.Services.AddCustomCors(builder.Configuration); // add cors
 
 
 
 var app = builder.Build();
 
-app.UseHttpsRedirection();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
+    app.UseHttpsRedirection();
     app.UseSwagger();
     app.UseSwaggerUI();
 }

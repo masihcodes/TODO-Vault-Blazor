@@ -1,0 +1,9 @@
+{
+  "framework": null,
+  "installCommand": "npm ci --prefix TODOs.Portal --include=dev",
+  "buildCommand": "bash TODOs.Portal/build-vercel.sh",
+  "outputDirectory": "TODOs.Portal/bin/vercel-publish/wwwroot",
+  "rewrites": [
+    { "source": "/todo", "destination": "/index.html" }
+  ]
+}
