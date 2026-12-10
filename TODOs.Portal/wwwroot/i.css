@@ -13,5 +13,5 @@
 }
 
 @theme {
-  --font-sans: 'JetBrains Mono', 'Vazirmatn';
+  --font-sans: 'JetBrains Mono', sans-serif, 'Vazirmatn';
 }
